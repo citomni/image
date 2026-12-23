@@ -40,7 +40,7 @@ namespace CitOmni\Image\Boot;
  * - HTTP routes and CLI commands are dispatch maps, not configuration values.
  * - Keep SQL in Repositories and transport concerns in Controllers or Commands.
  */
-final class Registry {
+class Registry {
 
 	/**
 	 * Services available in both HTTP and CLI mode.
