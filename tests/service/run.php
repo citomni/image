@@ -34,6 +34,9 @@ use CitOmni\Image\Tests\Support\ImageFixtures as F;
 
 skipWithout('citomni/kernel');
 
+// The upscale of a 4000x3000 image needs more than PHP's default memory_limit of 128M.
+\ini_set('memory_limit', '256M');
+
 $gdOnly = ['backends' => ['gd']];
 $image = new Image(testApp($gdOnly));
 $dir = tempDir();

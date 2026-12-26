@@ -246,9 +246,8 @@ This is why the service lives in a dedicated package instead of being embedded i
 
 ## Requirements
 
-- PHP **8.5+**
+- PHP and `citomni/kernel`, in the versions that `composer.json` requires
 - Composer autoloading
-- `citomni/kernel` **^1.0**
 - PHP `ext-gd`
 - PHP `ext-zlib` (embedded PNG ICC profiles are zlib-compressed)
 - For the `captchaImage` service: GD built with FreeType. Most builds include it; Docker's official PHP images need `docker-php-ext-configure gd --with-freetype` before `docker-php-ext-install gd`. Without FreeType, captcha rendering fails with `ImageCapabilityException`.
@@ -256,7 +255,7 @@ This is why the service lives in a dedicated package instead of being embedded i
 
 GD is the baseline image engine. Imagick is used automatically for jobs GD cannot perform, when it is installed.
 
-Codec support inside both engines still depends on how they were compiled. For example, one server may support AVIF through GD while another PHP 8.5 server with GD may not; an older ImageMagick may decode HEIC but mis-handle very small AVIF images.
+Codec support inside both engines still depends on how they were compiled. For example, one server may support AVIF through GD while another server with GD may not; an older ImageMagick may decode HEIC but mis-handle very small AVIF images.
 
 Use `capabilities()` when the application needs to know what the current runtime can actually do.
 
@@ -1910,7 +1909,7 @@ There are no Controllers or Commands because transport adapters are outside the 
 
 In particular:
 
-- PHP 8.5+.
+- No compatibility code for PHP versions older than `composer.json` requires.
 - PSR-4.
 - Tabs for indentation.
 - K&R brace style.
