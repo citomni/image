@@ -38,6 +38,8 @@ use CitOmni\Image\Tests\Support\ImageFixtures as F;
 use CitOmni\Image\Tests\Support\RestrictedBackend;
 use CitOmni\Image\Util\ProbeSamples;
 
+skipWithout('citomni/kernel');
+
 if (!imagickAvailable()) {
 	skip('imagick suite: ext-imagick not loaded');
 	done();

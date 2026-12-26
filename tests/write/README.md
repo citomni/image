@@ -1,6 +1,6 @@
 # Write suite
 
-Filesystem contract checks for `Image::save()`, with the GD backend pinned. Writes only below the system temp directory and removes it at shutdown. No Composer, no database, no environment variables.
+Filesystem contract checks for `Image::save()`, with the GD backend pinned. Writes only below the system temp directory and removes it at shutdown. No Composer and no database. citomni/kernel loads from `CITOMNI_TEST_VENDOR`; without it, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`.
 
 ```
 php tests/write/run.php

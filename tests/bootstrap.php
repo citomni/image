@@ -22,10 +22,14 @@ declare(strict_types=1);
  * line; the exit code is 1 when anything failed.
  *
  * Provides:
- * - A minimal BaseService double, so the Kernel package need not be installed.
- * - A PSR-4 autoloader for src/ and tests/.
+ * - A PSR-4 autoloader for src/ and tests/, and for citomni/kernel from the
+ *   directory in CITOMNI_TEST_VENDOR, which holds packages as <vendor>/<name>
+ *   like an app's vendor/.
+ * - A double of the kernel's App under the kernel's class name, the only kernel
+ *   class with a double.
  * - Reporting: check(), expectThrows(), skip(), and done(), on top of pass()
- *   and fail().
+ *   and fail(); skipWithout() ends a suite as skipped when a package it loads
+ *   is missing.
  * - testApp(), tempDir(), and the image helpers.
  *
  * Notes:
@@ -36,36 +40,11 @@ declare(strict_types=1);
  *   ends the suite with one FAIL line and the summary line.
  */
 
-namespace CitOmni\Kernel\Service {
-
-	if (!\class_exists(BaseService::class, false)) {
-
-		abstract class BaseService {
-
-			protected object $app;
-
-			/** @var array<string,mixed> */
-			protected array $options;
-
-			/**
-			 * Create a minimal service test double without installing the Kernel package.
-			 *
-			 * @param object $app Test application.
-			 * @param array<string,mixed> $options Service options.
-			 */
-			public function __construct(object $app, array $options = []) {
-				$this->app = $app;
-				$this->options = $options;
-				$this->init();
-			}
-
-			protected function init(): void {
-			}
-		}
-	}
-}
-
 namespace {
+
+	use CitOmni\Image\Boot\Registry;
+	use CitOmni\Image\Tests\Support\Kernel\App;
+	use CitOmni\Kernel\Arr;
 
 	if (\PHP_SAPI !== 'cli') {
 		throw new \RuntimeException('CLI only.');
@@ -154,10 +133,22 @@ namespace {
 	}
 
 	\spl_autoload_register(static function (string $class): void {
-		$map = [
-			'CitOmni\\Image\\Tests\\' => __DIR__ . '/',
-			'CitOmni\\Image\\' => __DIR__ . '/../src/',
-		];
+		static $map = null;
+
+		if ($map === null) {
+			$map = [
+				'CitOmni\\Image\\Tests\\' => __DIR__ . '/',
+				'CitOmni\\Image\\' => __DIR__ . '/../src/',
+			];
+
+			// The kernel loads only from CITOMNI_TEST_VENDOR, which holds packages as <vendor>/<name>.
+			// A suite that uses it starts with skipWithout().
+			$vendor = (string)\getenv('CITOMNI_TEST_VENDOR');
+
+			if ($vendor !== '') {
+				$map['CitOmni\\Kernel\\'] = $vendor . '/citomni/kernel/src/';
+			}
+		}
 
 		foreach ($map as $prefix => $directory) {
 			if (\str_starts_with($class, $prefix)) {
@@ -171,6 +162,51 @@ namespace {
 			}
 		}
 	});
+
+	// The double of App takes the kernel's class name, so the type declarations of the real
+	// base classes accept it. The alias must exist before anything loads the kernel's App.
+	\class_alias(App::class, 'CitOmni\\Kernel\\App');
+
+
+	/**
+	 * End the suite as skipped unless every package it loads is in CITOMNI_TEST_VENDOR.
+	 *
+	 * A package that is missing where the suite runs is no fault, so the suite reports
+	 * one skip instead of failing every case. A suite calls this right after it requires
+	 * this file, before its first case.
+	 *
+	 * Behavior:
+	 * - Returns when CITOMNI_TEST_VENDOR holds every package as <vendor>/<name>.
+	 * - Otherwise reports SKIP <suite>: <reason> on STDOUT, naming the missing packages
+	 *   and saying why, prints the totals and exits 0.
+	 *
+	 * @param string ...$names Composer names, such as citomni/kernel.
+	 * @return void
+	 */
+	function skipWithout(string ...$names): void {
+		// getenv() returns false when the variable is unset; the cast makes that ''.
+		$vendor = (string)\getenv('CITOMNI_TEST_VENDOR');
+
+		$missing = [];
+		foreach ($names as $name) {
+			if ($vendor === '' || !\is_file($vendor . '/' . $name . '/composer.json')) {
+				$missing[] = $name;
+			}
+		}
+
+		if ($missing === []) {
+			return;
+		}
+
+		$reason = $vendor === ''
+			? "set CITOMNI_TEST_VENDOR to a directory that holds the packages as <vendor>/<name>, such as an app's vendor/."
+			: 'not found in ' . $vendor . '.';
+
+		// The main script is the suite, so the name matches the runner's "== <suite>/<script>" heading.
+		$script = \get_included_files()[0];
+		skip(\basename(\dirname($script)) . '/' . \basename($script) . ': Needs ' . \implode(', ', $missing) . '; ' . $reason);
+		done();
+	}
 
 
 	/**
@@ -210,55 +246,13 @@ namespace {
 
 
 	/**
-	 * Convert an associative config array into the object tree the service reads.
-	 */
-	function cfgTree(mixed $value): mixed {
-		if (!\is_array($value) || ($value !== [] && \array_is_list($value))) {
-			return $value;
-		}
-
-		$node = new \stdClass();
-
-		foreach ($value as $key => $child) {
-			$node->{$key} = cfgTree($child);
-		}
-
-		return $node;
-	}
-
-
-	/**
-	 * Merge config like CitOmni: associative arrays deep-merge, an empty array leaves an
-	 * associative array unchanged, and lists are replaced.
-	 *
-	 * @param array<string,mixed> $base Base config.
-	 * @param array<string,mixed> $override Override config.
-	 * @return array<string,mixed> Merged config.
-	 */
-	function cfgMerge(array $base, array $override): array {
-		foreach ($override as $key => $value) {
-			if ($value === [] && \is_array($base[$key] ?? null) && !\array_is_list($base[$key])) {
-				continue;
-			}
-
-			$base[$key] = (\is_array($value) && !\array_is_list($value) && isset($base[$key]) && \is_array($base[$key]))
-				? cfgMerge($base[$key], $value)
-				: $value;
-		}
-
-		return $base;
-	}
-
-
-	/**
-	 * Build a test app whose cfg is the shipped baseline with overrides applied.
+	 * Build a test app whose cfg is the shipped baseline with overrides merged as App merges it.
 	 *
 	 * @param array<string,mixed> $imageOverrides Deep overrides of the image node.
 	 */
-	function testApp(array $imageOverrides = []): object {
-		$image = cfgMerge(\CitOmni\Image\Boot\Registry::CFG_COMMON['image'], $imageOverrides);
-
-		return (object)['cfg' => cfgTree(['image' => $image])];
+	function testApp(array $imageOverrides = []): App {
+		// Merged at the image node: Kernels before 1.0.3.0 let an empty array replace a whole node.
+		return new App(['image' => Arr::mergeAssocLastWins(Arr::normalizeConfig(Registry::CFG_COMMON['image']), Arr::normalizeConfig($imageOverrides))]);
 	}
 
 

@@ -31,6 +31,8 @@ use CitOmni\Image\Service\CaptchaImage;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 
+skipWithout('citomni/kernel');
+
 $baseline = Registry::CFG_COMMON['image']['captcha'];
 $captcha = new CaptchaImage(testApp());
 

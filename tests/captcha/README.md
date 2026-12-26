@@ -1,6 +1,6 @@
 # Captcha suite
 
-Checks for the `captchaImage` service: cfg and option validation, codes, PNG output, seeded determinism, glyph placement against real FreeType rendering and answer verification. Needs GD with FreeType. No Composer, no database, no environment variables.
+Checks for the `captchaImage` service: cfg and option validation, codes, PNG output, seeded determinism, glyph placement against real FreeType rendering and answer verification. Needs GD with FreeType. No Composer and no database. citomni/kernel loads from `CITOMNI_TEST_VENDOR`; without it, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`.
 
 ```
 php tests/captcha/run.php

@@ -40,6 +40,8 @@ use CitOmni\Image\Tests\Support\ImageFixtures as F;
 use CitOmni\Image\Util\ImageHeader;
 use CitOmni\Image\Util\ProbeSamples;
 
+skipWithout('citomni/kernel');
+
 $srgb = Profiles::srgb();
 $p3 = Profiles::displayP3();
 

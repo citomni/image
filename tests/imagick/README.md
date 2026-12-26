@@ -1,6 +1,6 @@
 # Imagick suite
 
-Checks for the Imagick backend and for GD/Imagick parity. Needs ext-imagick; without it the suite reports one SKIP and passes. No Composer, no database, no environment variables.
+Checks for the Imagick backend and for GD/Imagick parity. Needs ext-imagick; without it the suite reports one SKIP and passes. No Composer and no database. citomni/kernel loads from `CITOMNI_TEST_VENDOR`; without it, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`.
 
 ```
 php tests/imagick/run.php

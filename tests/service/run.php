@@ -32,6 +32,8 @@ use CitOmni\Image\Service\Image;
 use CitOmni\Image\Tests\Support\CountingBackend;
 use CitOmni\Image\Tests\Support\ImageFixtures as F;
 
+skipWithout('citomni/kernel');
+
 $gdOnly = ['backends' => ['gd']];
 $image = new Image(testApp($gdOnly));
 $dir = tempDir();
@@ -54,7 +56,8 @@ expectThrows(\UnexpectedValueException::class, static fn() => new Image(testApp(
 expectThrows(\UnexpectedValueException::class, static fn() => new Image(testApp(['max_pixels' => \PHP_INT_MAX])), 'cfg max_pixels ceiling');
 expectThrows(\UnexpectedValueException::class, static fn() => new Image(testApp(['avif' => ['speed' => 10]])), 'avif speed 10 is outside the backend-neutral range');
 check(new Image(testApp(['avif' => ['speed' => 9]])) instanceof Image, 'avif speed 9 accepted');
-expectThrows(\UnexpectedValueException::class, static fn() => new Image((object)['cfg' => cfgTree(['image' => ['backends' => ['vips']] + \CitOmni\Image\Boot\Registry::CFG_COMMON['image']])]), 'unknown backend rejected');
+expectThrows(\UnexpectedValueException::class, static fn() => new Image(testApp(['backends' => ['vips']])), 'unknown backend rejected');
+expectThrows(\UnexpectedValueException::class, static fn() => new Image(testApp(['backends' => []])), 'empty backend list, which Cfg returns as a node, rejected');
 
 // -- Inspection ---------------------------------------------------------------------
 

@@ -33,6 +33,8 @@ use CitOmni\Image\Service\Image;
 use CitOmni\Image\Tests\Support\CountingBackend;
 use CitOmni\Image\Tests\Support\ImageFixtures as F;
 
+skipWithout('citomni/kernel');
+
 $dir = tempDir();
 $source = $dir . '/source.jpg';
 \file_put_contents($source, F::jpeg(6));

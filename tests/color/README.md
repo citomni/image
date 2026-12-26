@@ -1,6 +1,6 @@
 # Color suite
 
-Checks for color management: ICC classification, embedded-profile extraction for every container, the color policy on a runtime without color management (GD), and real conversions on Imagick checked against LittleCMS reference values. Needs ext-gd; the Imagick part needs ext-imagick with verified color management. No Composer, no database, no environment variables.
+Checks for color management: ICC classification, embedded-profile extraction for every container, the color policy on a runtime without color management (GD), and real conversions on Imagick checked against LittleCMS reference values. Needs ext-gd; the Imagick part needs ext-imagick with verified color management. No Composer and no database. citomni/kernel loads from `CITOMNI_TEST_VENDOR`; without it, the suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`.
 
 ```
 php tests/color/run.php

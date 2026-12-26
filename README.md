@@ -1796,7 +1796,9 @@ tests/service/run.php
 tests/write/run.php
 ```
 
-A single suite runs alone, for example `php tests/service/run.php`. The suites are CLI only and need no Composer autoloader, no database and no environment variables. Each has a README with its commands and expected totals.
+A single suite runs alone, for example `php tests/service/run.php`. The suites are CLI only and need no Composer autoloader and no database. Each has a README with its commands and expected totals.
+
+Every suite but `geometry` and `header` runs the services on the real classes of citomni/kernel. Only the kernel's `App` has a double, `tests/Support/Kernel/App.php`, because the real one needs a config directory and the Registry of a mode package. The kernel loads from the directory in `CITOMNI_TEST_VENDOR`, which holds packages as `<vendor>/<name>` like an app's `vendor/`. To run these suites in the package's checkout, set it to an app's `vendor/` or to the directory that holds a checkout of each package under `citomni/`. Without the kernel there, such a suite prints one `SKIP` line and ends with `0 passed, 0 failed, 1 skipped`. In an app that installs the package, `php tests/run.php citomni/image` in the app root runs the suites with the app's packages, as [citomni/demo-app](https://github.com/citomni/demo-app/blob/main/tests/README.md) describes. `tests/` is excluded from the Composer dist archive, so the suites need a source checkout.
 
 Output is one `PASS <name>` line per case on STDOUT, `FAIL <name> - <message>` on STDERR and `SKIP <reason>` for optional cases. The last line is `N passed, M failed[, K skipped]`, and the exit code is not 0 when anything failed.
 
