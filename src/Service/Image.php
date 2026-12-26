@@ -26,6 +26,7 @@ use CitOmni\Image\Enum\ImageFit;
 use CitOmni\Image\Enum\ImageFormat;
 use CitOmni\Image\Exception\ImageCapabilityException;
 use CitOmni\Image\Exception\ImageInputException;
+use CitOmni\Image\Exception\ImagePixelLimitException;
 use CitOmni\Image\Exception\ImageTargetExistsException;
 use CitOmni\Image\Exception\ImageWriteException;
 use CitOmni\Image\Util\Geometry;
@@ -392,6 +393,7 @@ final class Image extends BaseService {
 	 * @param array<string, mixed> $options Job options.
 	 * @return array<int|string, array{path:string, format:string, mime:string, width:int, height:int, bytes:int, backend:string}> Written files, keyed and ordered as $outputs.
 	 * @throws \InvalidArgumentException When an output specification or option is invalid.
+	 * @throws ImagePixelLimitException When the source image has more pixels than image.max_pixels allows.
 	 * @throws ImageInputException When an input is rejected or an output cannot be produced from it within policy.
 	 * @throws ImageCapabilityException When no backend can perform the job or an encoder fails verification.
 	 * @throws ImageTargetExistsException When a no-clobber target exists.
@@ -413,6 +415,7 @@ final class Image extends BaseService {
 	 * @param array<string, mixed> $options Job options (see save()).
 	 * @return array<int|string, array{path:string, format:string, mime:string, width:int, height:int, bytes:int, backend:string}> Written files, keyed and ordered as $outputs.
 	 * @throws \InvalidArgumentException When an output specification or option is invalid.
+	 * @throws ImagePixelLimitException When the source image has more pixels than image.max_pixels allows.
 	 * @throws ImageInputException When an input is rejected or an output cannot be produced from it within policy.
 	 * @throws ImageCapabilityException When no backend can perform the job or an encoder fails verification.
 	 * @throws ImageTargetExistsException When a no-clobber target exists.
@@ -435,6 +438,7 @@ final class Image extends BaseService {
 	 * @param array<string, mixed> $options Job options.
 	 * @return array<int|string, array{data:string, format:string, mime:string, width:int, height:int, bytes:int, backend:string}> Encoded outputs, keyed and ordered as $outputs.
 	 * @throws \InvalidArgumentException When an output specification or option is invalid.
+	 * @throws ImagePixelLimitException When the source image has more pixels than image.max_pixels allows.
 	 * @throws ImageInputException When an input is rejected or an output cannot be produced from it within policy.
 	 * @throws ImageCapabilityException When no backend can perform the job or an encoder fails verification.
 	 * @throws \RuntimeException On IO or engine failure.
@@ -454,6 +458,7 @@ final class Image extends BaseService {
 	 * @param array<string, mixed> $options Job options.
 	 * @return array<int|string, array{data:string, format:string, mime:string, width:int, height:int, bytes:int, backend:string}> Encoded outputs, keyed and ordered as $outputs.
 	 * @throws \InvalidArgumentException When an output specification or option is invalid.
+	 * @throws ImagePixelLimitException When the source image has more pixels than image.max_pixels allows.
 	 * @throws ImageInputException When an input is rejected or an output cannot be produced from it within policy.
 	 * @throws ImageCapabilityException When no backend can perform the job or an encoder fails verification.
 	 * @throws \RuntimeException On IO or engine failure.
@@ -555,11 +560,11 @@ final class Image extends BaseService {
 		}
 
 		// -- 2. Header-level input policy for the source and overlays -----
-		$header = $this->acceptColor($this->acceptHeader($this->readHeader($source, true), $firstFrame, 'Image'), $convertColor, 'Image');
+		$header = $this->acceptColor($this->acceptHeader($this->readHeader($source, true), $firstFrame, false), $convertColor, 'Image');
 		$overlayHeaders = [];
 
 		foreach ($overlaySources as $overlayKey => $overlaySource) {
-			$overlayHeaders[$overlayKey] = $this->acceptColor($this->acceptHeader($this->readHeader($overlaySource, true), $firstFrame, 'Overlay'), $convertColor, 'Overlay');
+			$overlayHeaders[$overlayKey] = $this->acceptColor($this->acceptHeader($this->readHeader($overlaySource, true), $firstFrame, true), $convertColor, 'Overlay');
 		}
 
 		// -- 3. Backend selection (never substitutes a format) ------------
@@ -782,25 +787,37 @@ final class Image extends BaseService {
 	 *
 	 * @param array<string, mixed> $header Header facts.
 	 * @param bool $firstFrame True when the job opted into first-frame use.
-	 * @param string $label "Image" or "Overlay", for messages.
+	 * @param bool $overlay True for an overlay source, false for the source image.
 	 * @return array<string, mixed> The same header.
-	 * @throws ImageInputException When the input is rejected.
+	 * @throws ImagePixelLimitException When the source image exceeds the pixel budget.
+	 * @throws ImageInputException When the input is rejected otherwise, also an overlay that exceeds the pixel budget.
 	 */
-	private function acceptHeader(array $header, bool $firstFrame, string $label): array {
+	private function acceptHeader(array $header, bool $firstFrame, bool $overlay): array {
+		$label = $overlay ? 'Overlay' : 'Image';
+
 		// The coded frame is what a decoder allocates; for HEIF it can be far
 		// larger than the clean aperture, which always lies inside it.
 		$width = $header['coded_width'];
 		$height = $header['coded_height'];
 
 		if ($this->exceedsPixelBudget($width, $height)) {
-			throw new ImageInputException(\sprintf(
+			$message = \sprintf(
 				'%s %s is %dx%d; image.max_pixels allows %d pixels.',
 				$label,
 				[$width, $height] === [$header['width'], $header['height']] ? 'image' : 'coded frame',
 				$width,
 				$height,
 				$this->maxPixels
-			));
+			);
+
+			if ($overlay) {
+				throw new ImageInputException($message);
+			}
+
+			// The message has the stored size; code gets the size as displayed, the one a person sees.
+			[$displayWidth, $displayHeight] = Geometry::displaySize($width, $height, Geometry::then($header['container_orientation'], $header['orientation']));
+
+			throw new ImagePixelLimitException($message, $displayWidth, $displayHeight, $this->maxPixels);
 		}
 
 		// HEIF/AVIF are decoded from memory by some engines. Compressed data

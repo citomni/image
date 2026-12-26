@@ -22,7 +22,8 @@ namespace CitOmni\Image\Exception;
  * - Signals a problem with the image content itself:
  *   1) Empty, unrecognized, corrupt, or truncated data
  *   2) A type outside the format vocabulary
- *   3) Dimensions above the image.max_pixels policy, before or after planning
+ *   3) Dimensions above the image.max_pixels policy, before or after planning;
+ *      ImagePixelLimitException when they are those of the source image
  *   4) A multi-frame source when the call did not opt into first-frame use
  *   5) Decoded geometry that disagrees with the header
  *
@@ -30,5 +31,6 @@ namespace CitOmni\Image\Exception;
  * - Intended to be caught by adapters that accept untrusted images (uploads,
  *   remote fetches) and mapped to a validation response.
  * - A runtime that lacks a codec raises ImageCapabilityException instead.
+ * - Designed for extension by ImagePixelLimitException.
  */
-final class ImageInputException extends \RuntimeException {}
+class ImageInputException extends \RuntimeException {}

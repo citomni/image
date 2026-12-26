@@ -6,9 +6,9 @@ End-to-end checks for the `image` service pinned to the GD backend. Imagick and 
 php tests/service/run.php
 ```
 
-Expected: `209 passed, 0 failed`
+Expected: `219 passed, 0 failed`
 
-This total is for a GD with an AVIF encoder. Without one, the single "AVIF unsupported" case replaces the four AVIF round-trips, so the total is `206 passed, 0 failed`.
+This total is for a GD with an AVIF encoder. Without one, the single "AVIF unsupported" case replaces the four AVIF round-trips, so the total is `216 passed, 0 failed`.
 
 ## Cases
 
@@ -20,6 +20,7 @@ This total is for a GD with an AVIF encoder. Without one, the single "AVIF unsup
 - Geometry and fits: contain, cover, fill, no implicit upscale, explicit upscale, pixel and WebP size limits.
 - Alpha and flattening: JPEG and BMP backgrounds, per-output background, WebP and PNG alpha, GIF and PNG palette transparency through crop and rotate.
 - Input policy: multi-frame rejection and the first-frame opt-in, truncation, `max_pixels` from the header, and oversized input never reaching the decoder.
+- `ImagePixelLimitException` for a source above `max_pixels`: it carries the limit and the size as displayed, also with `auto_orient` off, and for HEIC the coded frame, while the message has the stored size. An overlay and a planned output above the limit raise a plain `ImageInputException`.
 - Capability failures: TIFF decode, GIF and HEIC encode, AVIF.
 - Request validation: invalid output specifications, unknown options, empty output list.
 - Overlays: anchoring, offset, opacity, clipping, `width_percent` per output, decode, composite and fade counts, handles released on success and failure, sibling independence, alpha bases, overlay orientation, invalid overlays and invisible overlays.

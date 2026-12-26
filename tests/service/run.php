@@ -27,6 +27,7 @@ require \dirname(__DIR__) . '/bootstrap.php';
 
 use CitOmni\Image\Exception\ImageCapabilityException;
 use CitOmni\Image\Exception\ImageInputException;
+use CitOmni\Image\Exception\ImagePixelLimitException;
 use CitOmni\Image\Service\Image;
 use CitOmni\Image\Tests\Support\CountingBackend;
 use CitOmni\Image\Tests\Support\ImageFixtures as F;
@@ -156,7 +157,8 @@ check($sizes(['width' => 300, 'height' => 300, 'fit' => 'cover']) === [300, 300]
 check($sizes(['width' => 300, 'height' => 100, 'fit' => 'fill']) === [300, 100], 'fill');
 check($sizes(['width' => 5000]) === [4000, 3000], 'no implicit upscale');
 check($sizes(['width' => 4400, 'upscale' => true]) === [4400, 3300], 'explicit upscale');
-expectThrows(ImageInputException::class, static fn() => $sizes(['width' => 6000, 'upscale' => true]), 'upscaled output above max_pixels');
+$error = expectThrows(ImageInputException::class, static fn() => $sizes(['width' => 6000, 'upscale' => true]), 'upscaled output above max_pixels');
+check(!$error instanceof ImagePixelLimitException, 'an output above max_pixels is not reported as the size of the source');
 
 [$out] = $one(F::jpeg(null, false, false, 400, 200), ['width' => 100, 'height' => 100, 'fit' => 'cover']);
 check(near(pixel($out, 5, 5), F::RED) && near(pixel($out, 94, 94), F::YELLOW), 'cover is centered');
@@ -209,6 +211,22 @@ $gif = F::transparentGif();
 expectThrows(ImageInputException::class, static fn() => $one(\substr($gif, 0, \intdiv(\strlen($gif), 2)), []), 'truncated gif rejected');
 expectThrows(ImageInputException::class, static fn() => $one(\substr(F::alphaPng(), 0, 60), []), 'truncated png rejected by decoder');
 expectThrows(ImageInputException::class, static fn() => $one(F::pngHeader(10_000, 10_000), []), 'max_pixels enforced from header');
+
+// A source above max_pixels is reported with values that code can read: the limit, and the size as displayed.
+$error = expectThrows(ImagePixelLimitException::class, static fn() => $one(F::pngHeader(4472, 7952), []), 'source above max_pixels raises ImagePixelLimitException');
+check($error instanceof ImageInputException && [$error->width, $error->height, $error->maxPixels] === [4472, 7952, 25_000_000], 'ImagePixelLimitException is an ImageInputException with the size and the limit');
+
+$limited = new Image(testApp($gdOnly + ['max_pixels' => 5_000]));
+
+foreach (['true' => true, 'false' => false] as $label => $autoOrient) {
+	$error = expectThrows(ImagePixelLimitException::class, static fn() => $limited->encodeString(F::jpeg(6), ['o' => ['format' => 'png']], ['auto_orient' => $autoOrient]), "source with EXIF 6 above max_pixels, auto_orient $label");
+	check([$error->width, $error->height, $error->maxPixels] === [199, 301, 5_000] && \str_contains($error->getMessage(), 'is 301x199'), "the exception has the display size and the message the stored size, auto_orient $label");
+}
+
+// The clean aperture, 90x50, is within the limit; the coded frame, 100x60, is not.
+$turned = F::heifContainer('heic', 100, 60, [['clap', [90, 1, 50, 1, 0, 1, 0, 1]], ['irot', 1]], ['mif1', 'heic']);
+$error = expectThrows(ImagePixelLimitException::class, static fn() => $limited->encodeString($turned, ['o' => ['format' => 'png']]), 'heic coded frame above max_pixels');
+check([$error->width, $error->height] === [60, 100] && \str_contains($error->getMessage(), 'coded frame is 100x60'), 'the size of a heic source is its coded frame, turned by irot');
 
 $decodes = 0;
 CountingBackend::reset();
@@ -377,7 +395,8 @@ expectThrows(\InvalidArgumentException::class, static fn() => $image->encodeStri
 expectThrows(\RuntimeException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['file' => $dir . '/missing.png']]]]), 'missing overlay file');
 expectThrows(ImageInputException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => '']]]]), 'empty overlay data');
 expectThrows(ImageInputException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => F::animatedGif()]]]]), 'animated overlay rejected by default');
-expectThrows(ImageInputException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => F::pngHeader(10_000, 10_000)]]]]), 'overlay pixel budget');
+$error = expectThrows(ImageInputException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => F::pngHeader(10_000, 10_000)]]]]), 'overlay pixel budget');
+check(!$error instanceof ImagePixelLimitException, 'an overlay above max_pixels is not reported as the size of the source');
 expectThrows(ImageCapabilityException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => $heic]]]]), 'overlay decode capability');
 check($image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['data' => $heic, 'opacity' => 0]]]])['o']['backend'] === 'gd', 'invisible overlay is never read and cannot force a backend');
 expectThrows(\RuntimeException::class, static fn() => $image->encodeString($white, ['o' => ['format' => 'png', 'overlays' => [['file' => $dir . '/missing.png', 'opacity' => 0]]]]), 'invisible overlay specification is still validated');

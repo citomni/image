@@ -1063,7 +1063,7 @@ The default package policy is:
 ]
 ```
 
-The limit applies to source images, overlay sources, and planned outputs.
+The limit applies to source images, overlay sources, and planned outputs. A source image above it is rejected with [`ImagePixelLimitException`](#imagepixellimitexception), which carries its size and the limit; an overlay source or a planned output with `ImageInputException`.
 
 For a source image:
 
@@ -1327,12 +1327,28 @@ Typical causes include:
 - Unknown image data.
 - Unsupported source type.
 - Corrupt or structurally truncated input.
-- Image dimensions above policy.
+- Image dimensions above policy. A source image with too many pixels raises the subclass [`ImagePixelLimitException`](#imagepixellimitexception).
 - Multi-frame input when first-frame use was not requested.
 - Decoded geometry disagreeing with the container header.
 - An embedded ICC profile that does not match the pixel data or cannot be applied.
 
 This is the exception most likely to be translated into a validation error when the source came from an untrusted user.
+
+### `ImagePixelLimitException`
+
+Extends `ImageInputException`. Signals that the source image has more pixels than `image.max_pixels` allows, so that an adapter can name the size and the limit without parsing the message.
+
+It exposes:
+
+```php
+$e->width;      // width in pixels, as the image is displayed
+$e->height;     // height in pixels, as the image is displayed
+$e->maxPixels;  // the limit: the largest allowed width × height
+```
+
+The size is the stored size after EXIF orientation and HEIF rotation, whatever `auto_orient` says, because that is the size a person sees. For HEIC and AVIF it is the size of the coded frame, which the limit applies to and which can be larger than the picture.
+
+An overlay source or a planned output above the limit raises a plain `ImageInputException`: both come from the output specification and say nothing about the source image. `inspect()` and `inspectString()` do not enforce the limit.
 
 ### `ImageCapabilityException`
 
@@ -1859,6 +1875,7 @@ src/
 ├── Exception/
 │   ├── ImageCapabilityException.php
 │   ├── ImageInputException.php
+│   ├── ImagePixelLimitException.php
 │   ├── ImageTargetExistsException.php
 │   └── ImageWriteException.php
 ├── Service/
